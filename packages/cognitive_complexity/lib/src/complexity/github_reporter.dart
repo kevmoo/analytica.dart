@@ -34,6 +34,7 @@ class GitHubReporter {
     int? maxFileLines,
     int? maxFunctionLines,
     bool failOnIncrease = false,
+    bool showCoverage = false,
   }) {
     final summaryBuf = _newBuffer();
     var commentBuf = _commentFile == null ? null : _newBuffer();
@@ -59,6 +60,7 @@ class GitHubReporter {
         failOnIncrease,
         summaryBuf,
         commentBuf,
+        showCoverage: showCoverage,
       );
     } else if (regularResults != null) {
       commentBuf = _reportRegular(
@@ -69,6 +71,7 @@ class GitHubReporter {
         maxFunctionLines,
         summaryBuf,
         commentBuf,
+        showCoverage: showCoverage,
       );
     }
 
@@ -107,8 +110,9 @@ class GitHubReporter {
     int? maxFileLines,
     int? maxFunctionLines,
     StringBuffer summaryBuf,
-    StringBuffer? commentBuf,
-  ) {
+    StringBuffer? commentBuf, {
+    bool showCoverage = false,
+  }) {
     final violatedFiles =
         (maxFileLines != null && maxFileLines > 0 && fileMetrics != null)
         ? fileMetrics
@@ -143,6 +147,7 @@ class GitHubReporter {
         maxFunctionLines,
         summaryBuf,
         emitAnnotations: true,
+        showCoverage: showCoverage,
       );
     }
     if (violatedFiles.isNotEmpty) {
@@ -162,6 +167,7 @@ class GitHubReporter {
         maxFileLines,
         maxFunctionLines,
         activeCommentBuf,
+        showCoverage: showCoverage,
       );
     }
     return activeCommentBuf;
@@ -173,8 +179,9 @@ class GitHubReporter {
     int? failThreshold,
     int? maxFileLines,
     int? maxFunctionLines,
-    StringBuffer commentBuf,
-  ) {
+    StringBuffer commentBuf, {
+    bool showCoverage = false,
+  }) {
     if (regularResults.isNotEmpty) {
       bool isVio(FunctionComplexity r) => r.isViolation(
         failThreshold: failThreshold,
@@ -195,6 +202,7 @@ class GitHubReporter {
         maxFunctionLines,
         commentBuf,
         emitAnnotations: false,
+        showCoverage: showCoverage,
       );
       if (capped.length < ranked.length) {
         commentBuf
@@ -222,15 +230,29 @@ class GitHubReporter {
     int? maxFunctionLines,
     StringBuffer summaryBuf, {
     required bool emitAnnotations,
+    bool showCoverage = false,
   }) {
     final showLines = maxFunctionLines != null && maxFunctionLines > 0;
-    if (showLines) {
-      summaryBuf.writeln('| Status | Declaration | Location | Lines | Score |');
-      summaryBuf.writeln('| :---: | :--- | :--- | :---: | :---: |');
-    } else {
-      summaryBuf.writeln('| Status | Declaration | Location | Score |');
-      summaryBuf.writeln('| :---: | :--- | :--- | :---: |');
-    }
+    final hasCoverage = showCoverage || results.any((r) => r.coverage != null);
+    final headers = [
+      'Status',
+      'Declaration',
+      'Location',
+      if (showLines) 'Lines',
+      'Score',
+      if (hasCoverage) 'Coverage',
+    ];
+    final aligns = [
+      ':---:',
+      ':---',
+      ':---',
+      if (showLines) ':---:',
+      ':---:',
+      if (hasCoverage) ':---:',
+    ];
+    summaryBuf
+      ..writeln('| ${headers.join(' | ')} |')
+      ..writeln('| ${aligns.join(' | ')} |');
 
     for (final res in results) {
       _writeRegularDeclarationRow(
@@ -238,6 +260,7 @@ class GitHubReporter {
         failThreshold,
         maxFunctionLines,
         showLines,
+        hasCoverage,
         summaryBuf,
         emitAnnotations: emitAnnotations,
       );
@@ -249,6 +272,7 @@ class GitHubReporter {
     int? failThreshold,
     int? maxFunctionLines,
     bool showLines,
+    bool showCoverage,
     StringBuffer summaryBuf, {
     required bool emitAnnotations,
   }) {
@@ -259,16 +283,15 @@ class GitHubReporter {
         res.lineCount > maxFunctionLines;
     final statusIcon = (isScoreVio || isLineVio) ? '🔴' : '🟢';
     final loc = '${res.filePath}:L${res.startLine}-${res.endLine}';
-    if (showLines) {
-      summaryBuf.writeln(
-        '| $statusIcon | `${res.name}` | `$loc` '
-        '| ${res.lineCount} | **${res.score}** |',
-      );
-    } else {
-      summaryBuf.writeln(
-        '| $statusIcon | `${res.name}` | `$loc` | **${res.score}** |',
-      );
-    }
+    final cells = [
+      statusIcon,
+      '`${res.name}`',
+      '`$loc`',
+      if (showLines) '${res.lineCount}',
+      '**${res.score}**',
+      if (showCoverage) res.coverage?.formatShort() ?? '—',
+    ];
+    summaryBuf.writeln('| ${cells.join(' | ')} |');
     if (emitAnnotations && isScoreVio) {
       _stdoutSink.writeln(
         '::error file=${res.filePath},line=${res.startLine},'
@@ -322,8 +345,9 @@ class GitHubReporter {
     int? maxFunctionLines,
     bool failOnIncrease,
     StringBuffer summaryBuf,
-    StringBuffer? commentBuf,
-  ) {
+    StringBuffer? commentBuf, {
+    bool showCoverage = false,
+  }) {
     final net = summary.netDelta;
     final sign = net > 0 ? '+' : '';
     final violations = summary.countViolations(
@@ -374,6 +398,7 @@ class GitHubReporter {
         maxFunctionLines,
         failOnIncrease,
         summaryBuf,
+        showCoverage: showCoverage,
       );
     }
     if (violatedFiles.isNotEmpty) {
@@ -387,6 +412,7 @@ class GitHubReporter {
           maxFunctionLines,
           failOnIncrease,
           commentBuf,
+          showCoverage: showCoverage,
         );
       }
       if (violatedFiles.isNotEmpty) {
@@ -448,8 +474,9 @@ class GitHubReporter {
     int? failThreshold,
     int? maxFunctionLines,
     bool failOnIncrease,
-    StringBuffer commentBuf,
-  ) {
+    StringBuffer commentBuf, {
+    bool showCoverage = false,
+  }) {
     final ranked = changed;
     final capped = _maxCommentRows > 0 && ranked.length > _maxCommentRows
         ? ranked.sublist(0, _maxCommentRows)
@@ -461,6 +488,7 @@ class GitHubReporter {
       maxFunctionLines,
       failOnIncrease,
       commentBuf,
+      showCoverage: showCoverage,
     );
 
     if (capped.length < ranked.length) {
@@ -479,10 +507,19 @@ class GitHubReporter {
     int? failThreshold,
     int? maxFunctionLines,
     bool failOnIncrease,
-    StringBuffer buf,
-  ) {
-    buf.writeln('| Status | Declaration | Location | Delta | Score |');
-    buf.writeln('| :---: | :--- | :--- | :---: | :---: |');
+    StringBuffer buf, {
+    bool showCoverage = false,
+  }) {
+    final hasCoverage = showCoverage || deltas.any((d) => d.coverage != null);
+    if (hasCoverage) {
+      buf.writeln(
+        '| Status | Declaration | Location | Delta | Score | Coverage |',
+      );
+      buf.writeln('| :---: | :--- | :--- | :---: | :---: | :---: |');
+    } else {
+      buf.writeln('| Status | Declaration | Location | Delta | Score |');
+      buf.writeln('| :---: | :--- | :--- | :---: | :---: |');
+    }
 
     for (final d in deltas) {
       final isVio = d.isViolation(
@@ -504,8 +541,12 @@ class GitHubReporter {
         (final oldS?, null) => (d.filePath, '$oldS -> _deleted_'),
         (null, null) => (d.filePath, '_deleted_'),
       };
-
-      buf.writeln('| $icon | `${d.name}` | `$loc` | `$deltaStr` | $scoreStr |');
+      final covSuffix = hasCoverage
+          ? ' ${d.coverage?.formatShort() ?? '—'} |'
+          : '';
+      buf.writeln(
+        '| $icon | `${d.name}` | `$loc` | `$deltaStr` | $scoreStr |$covSuffix',
+      );
     }
   }
 

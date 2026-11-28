@@ -1,5 +1,13 @@
 ## 2.1.0-wip
 
+- `cognitive_complexity`: Add repeatable `--coverage <lcov.info>` option (plus
+  `LcovCoverage` and `DeclarationCoverage` library APIs and optional `coverage`
+  input in `action.yml`) to annotate declarations with per-function line
+  coverage across text (`%`, `covered/executable`, and merged uncovered line
+  ranges on partial coverage), JSON (`coverage` object with raw
+  `uncovered_lines`), and GitHub (`Coverage` column) formats in both regular and
+  `--git-diff` scans, reporting `0% (unloaded)` only under `lib/` roots present
+  in the LCOV and `—` elsewhere (#211).
 - GitHub Action (`action.yml`): Add `comment-mode` (`auto`, `on-violation`,
   `always`, `off`; default `auto`) to control PR sticky comment visibility (#5)
   and `scan-mode` (`diff`, `full`; default `diff`) to opt out of PR diff

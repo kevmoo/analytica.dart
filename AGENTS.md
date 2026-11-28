@@ -12,7 +12,8 @@
 ### Package Source Map (`packages/cognitive_complexity`)
 
 - `lib/src/complexity/`: `cli.dart`, `cognitive_complexity_visitor.dart`,
-  `complexity_analyzer.dart`, `delta_analyzer.dart`, `github_reporter.dart`
+  `complexity_analyzer.dart`, `declaration_coverage.dart`,
+  `delta_analyzer.dart`, `github_reporter.dart`, `lcov_coverage.dart`
 - `lib/src/data_flow/`: `cli.dart`, `data_flow_analyzer.dart`, `models.dart`,
   `signature_synthesizer.dart`, `visitors/in_block_visitor.dart`,
   `visitors/post_block_visitor.dart`
