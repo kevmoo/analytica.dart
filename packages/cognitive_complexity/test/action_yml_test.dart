@@ -456,6 +456,25 @@ exit 0
         check(res.dartLog).contains('[--coverage=my coverage/lcov.info]');
       },
     );
+
+    test('forwards repeatable --coverage flags for newline-separated coverage '
+        'input while trimming whitespace and preserving spaces', () async {
+      final res = await runExecute(
+        env: {
+          'INPUT_COVERAGE':
+              '  packages/pkg_a/coverage/lcov.info  \n'
+              '\n'
+              '   \n'
+              'packages/my pkg/coverage/lcov.info',
+          'INPUT_COMMENT_MODE': 'off',
+        },
+        scannerExitCode: 0,
+      );
+      check(res.exitCode).equals(0);
+      check(res.dartLog)
+        ..contains('[--coverage=packages/pkg_a/coverage/lcov.info]')
+        ..contains('[--coverage=packages/my pkg/coverage/lcov.info]');
+    });
   });
 }
 

@@ -47,6 +47,7 @@ package:cognitive_complexity/cognitive_complexity.dart:
     formatShort (method: String Function())
     formatUncoveredRanges (method: String Function({int maxRanges = 5}))
     toJson (method: Map<String, dynamic> Function())
+    toString (method: String Function())
   DeclarationUnit (class extends Object):
     new (const constructor: DeclarationUnit Function({required int endLine, required Set<String> hardPinnedPeers, required bool isPublic, required bool isSealed, required String kind, int memberCount = 0, required String name, required Set<String> outgoingIntraFileRefs, int overrideMemberCount = 0, required Map<String, Set<String>> privateMemberAccessesByTarget, String? representationType, required Set<String> requiredImportDirectives, required int startLine, int staticMethodCount = 0, int staticMethodLines = 0, int stringLiteralLines = 0, String? supertypeLabel}))
     endLine (getter: int)
@@ -158,10 +159,10 @@ package:cognitive_complexity/cognitive_complexity.dart:
     withCoverage (method: FunctionComplexity Function(DeclarationCoverage?))
   LcovCoverage (class extends Object, final):
     fromFile (constructor: LcovCoverage Function(String, {String? baseDirectory}))
-    parse (constructor: LcovCoverage Function(String, {String? baseDirectory, String? fallbackDirectory}))
-    fileCount (getter: int)
+    fromFiles (constructor: LcovCoverage Function(Iterable<String>, {String? baseDirectory}))
+    parse (constructor: LcovCoverage Function(String, {String? baseDirectory, String? packageDirectory}))
     annotateDeclarations (method: List<FunctionComplexity> Function(List<FunctionComplexity>, {String? baseDirectory}))
-    coverageFor (method: DeclarationCoverage Function({String? baseDirectory, required int endLine, required String filePath, required int startLine}))
+    coverageFor (method: DeclarationCoverage? Function({String? baseDirectory, required int endLine, required String filePath, required int startLine}))
   PathFilter (class extends Object):
     defaultGeneratedPatterns (static const getter: List<String> = ['**/*.g.dart', '**/*.freezed.dart', '**/*.mocks.dart', '**/*.config.dart', '**/*.reflectable.dart', '**/*.gen.dart', '**/*.pb.dart', '**/*.pbenum.dart', '**/*.pbjson.dart', '**/*.pbserver.dart'])
     defaultIgnoredDirectories (static const getter: List<String> = ['.dart_tool/**', '.git/**', 'build/**', '.idea/**', '.vscode/**'])

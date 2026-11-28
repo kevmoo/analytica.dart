@@ -7,11 +7,10 @@ import 'package:analyzer/dart/ast/visitor.dart';
 import 'package:analyzer/source/line_info.dart';
 import 'package:path/path.dart' as p;
 import 'cognitive_complexity_visitor.dart';
-import 'lcov_coverage.dart';
+import 'declaration_coverage.dart';
 
 export 'package:analytica/analyzer.dart' show PathFilter;
 export 'cognitive_complexity_visitor.dart' show ComplexityComposition;
-export 'lcov_coverage.dart' show DeclarationCoverage, LcovCoverage;
 
 final _directiveParser = CommentDirectiveParser('cognitive_complexity');
 

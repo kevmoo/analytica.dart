@@ -10,6 +10,7 @@ import '../schema_version.dart';
 import 'complexity_analyzer.dart';
 import 'delta_analyzer.dart';
 import 'github_reporter.dart';
+import 'lcov_coverage.dart';
 
 /// Executes the Cognitive Complexity CLI with [args] and returns the exit
 /// code.
@@ -120,14 +121,15 @@ Future<int> runCli(
           'With --comment-output, also write the report when there are no '
           'violations or complexity regressions.',
     )
-    ..addOption(
+    ..addMultiOption(
       'coverage',
+      splitCommas: false,
       valueHelp: 'lcov.info',
       help:
           'Optional path to an LCOV coverage file (e.g. coverage/lcov.info '
           'from "dart test --coverage-path=coverage/lcov.info" or '
           '"flutter test --coverage") to annotate declarations with line '
-          'coverage.',
+          'coverage. Repeatable for multi-package workspaces.',
     )
     ..addPathFilterOptions();
 
@@ -173,20 +175,8 @@ Future<int> runCli(
       'max-comment-rows',
     );
     final commentOnClean = argResults['comment-on-clean'] as bool;
-    final coveragePath = argResults['coverage'] as String?;
+    final coveragePaths = argResults.multiOption('coverage');
     final pathFilter = parsePathFilter(argResults);
-
-    _warnIgnoredFlags(
-      failOnIncrease: failOnIncrease,
-      commentOutput: commentOutput,
-      commentOnClean: commentOnClean,
-      verbose: verbose,
-      format: format,
-      gitDiffBase: gitDiffBase,
-      coveragePath: coveragePath,
-      hasStdinTarget: targets.contains('-'),
-      err: stderrSink,
-    );
 
     final stdinTargetCount = targets.where((t) => t == '-').length;
     if (stdinTargetCount > 1) {
@@ -194,10 +184,6 @@ Future<int> runCli(
         'Stdin target "-" cannot be specified more than once.',
       );
     }
-
-    final coverage = coveragePath == null
-        ? null
-        : LcovCoverage.fromFile(coveragePath);
 
     if (gitDiffBase != null) {
       if (gitDiffBase.trim().isEmpty) {
@@ -213,11 +199,12 @@ Future<int> runCli(
         targets: targets,
         pathFilter: pathFilter,
         format: format,
+        verbose: verbose,
         failThreshold: failThreshold,
         maxFileLines: maxFileLines,
         maxFunctionLines: maxFunctionLines,
         failOnIncrease: failOnIncrease,
-        coverage: coverage,
+        coveragePaths: coveragePaths,
         commentOutput: commentOutput,
         maxCommentRows: maxCommentRows,
         commentOnClean: commentOnClean,
@@ -236,7 +223,9 @@ Future<int> runCli(
       maxFunctionLines: maxFunctionLines,
       format: format,
       verbose: verbose,
-      coverage: coverage,
+      failOnIncrease: failOnIncrease,
+      coveragePaths: coveragePaths,
+      hasStdinTarget: stdinTargetCount > 0,
       commentOutput: commentOutput,
       maxCommentRows: maxCommentRows,
       commentOnClean: commentOnClean,
@@ -264,6 +253,13 @@ int? _parseOptInPositiveInt(String? raw, String flagName) {
   return parsed == 0 ? null : parsed;
 }
 
+LcovCoverage? _loadCoverage(
+  List<String> coveragePaths, {
+  String? baseDirectory,
+}) => coveragePaths.isEmpty
+    ? null
+    : LcovCoverage.fromFiles(coveragePaths, baseDirectory: baseDirectory);
+
 /// Warns about flags that are silently ignored in the current mode.
 void _warnIgnoredFlags({
   required bool failOnIncrease,
@@ -272,7 +268,7 @@ void _warnIgnoredFlags({
   required bool verbose,
   required String format,
   required String? gitDiffBase,
-  required String? coveragePath,
+  required bool hasCoverage,
   required bool hasStdinTarget,
   required StringSink err,
 }) {
@@ -302,7 +298,7 @@ void _warnIgnoredFlags({
     );
   }
 
-  if (coveragePath != null && hasStdinTarget) {
+  if (hasCoverage && hasStdinTarget) {
     err.writeln('Warning: --coverage is ignored for stdin ("-") targets.');
   }
 }
@@ -334,18 +330,34 @@ Future<int> _handleDiffMode({
   required List<String> targets,
   required PathFilter pathFilter,
   required String format,
+  required bool verbose,
   required int? failThreshold,
   required int? maxFileLines,
   required int? maxFunctionLines,
   required bool failOnIncrease,
   required StringSink out,
   required StringSink err,
-  LcovCoverage? coverage,
+  List<String> coveragePaths = const [],
   String? commentOutput,
   int maxCommentRows = 0,
   bool commentOnClean = false,
   Map<String, String>? environment,
 }) async {
+  final repoRoot = coveragePaths.isEmpty
+      ? null
+      : await const GitDiffService().getRepoRoot();
+  final coverage = _loadCoverage(coveragePaths, baseDirectory: repoRoot);
+  _warnIgnoredFlags(
+    failOnIncrease: failOnIncrease,
+    commentOutput: commentOutput,
+    commentOnClean: commentOnClean,
+    verbose: verbose,
+    format: format,
+    gitDiffBase: gitDiffBase,
+    hasCoverage: coverage != null,
+    hasStdinTarget: false,
+    err: err,
+  );
   final deltaAnalyzer = DeltaAnalyzer(pathFilter: pathFilter);
   final rawSummary = await deltaAnalyzer.computeDeltas(
     gitDiffBase,
@@ -356,10 +368,7 @@ Future<int> _handleDiffMode({
   );
   final summary = coverage == null
       ? rawSummary
-      : rawSummary.withCoverage(
-          coverage,
-          baseDirectory: await const GitDiffService().getRepoRoot(),
-        );
+      : rawSummary.withCoverage(coverage, baseDirectory: repoRoot);
 
   if (format == 'json') {
     out.writeln(
@@ -386,6 +395,7 @@ Future<int> _handleDiffMode({
       maxFileLines: maxFileLines,
       maxFunctionLines: maxFunctionLines,
       failOnIncrease: failOnIncrease,
+      showCoverage: coverage != null,
     );
   } else {
     _printDeltaTextReport(
@@ -395,6 +405,7 @@ Future<int> _handleDiffMode({
       maxFileLines,
       maxFunctionLines,
       failOnIncrease,
+      showCoverage: coverage != null,
     );
   }
 
@@ -426,15 +437,29 @@ Future<int> _handleRegularMode({
   required int? maxFunctionLines,
   required String format,
   required bool verbose,
+  required bool failOnIncrease,
+  required bool hasStdinTarget,
   required StringSink out,
   required StringSink err,
   required Stream<List<int>> input,
-  LcovCoverage? coverage,
+  List<String> coveragePaths = const [],
   String? commentOutput,
   int maxCommentRows = 0,
   bool commentOnClean = false,
   Map<String, String>? environment,
 }) async {
+  final coverage = _loadCoverage(coveragePaths);
+  _warnIgnoredFlags(
+    failOnIncrease: failOnIncrease,
+    commentOutput: commentOutput,
+    commentOnClean: commentOnClean,
+    verbose: verbose,
+    format: format,
+    gitDiffBase: null,
+    hasCoverage: coverage != null,
+    hasStdinTarget: hasStdinTarget,
+    err: err,
+  );
   final analyzer = ComplexityAnalyzer(pathFilter: pathFilter);
   final (
     results: allResults,
@@ -459,9 +484,8 @@ Future<int> _handleRegularMode({
             ),
       )
       .toList();
-  final displayed = coverage == null
-      ? rawDisplayed
-      : coverage.annotateDeclarations(rawDisplayed);
+  final displayed =
+      coverage?.annotateDeclarations(rawDisplayed) ?? rawDisplayed;
 
   if (format == 'json') {
     out.writeln(
@@ -483,6 +507,7 @@ Future<int> _handleRegularMode({
       failThreshold: failThreshold,
       maxFileLines: maxFileLines,
       maxFunctionLines: maxFunctionLines,
+      showCoverage: coverage != null,
     );
   } else {
     _printTextReport(
@@ -495,6 +520,7 @@ Future<int> _handleRegularMode({
       maxFunctionLines,
       suppressed: allSuppressed,
       verbose: verbose,
+      showCoverage: coverage != null,
     );
   }
 
@@ -647,6 +673,7 @@ void _printTextReport(
   int? maxFunctionLines, {
   List<SuppressedDeclaration> suppressed = const [],
   bool verbose = false,
+  bool showCoverage = false,
 }) {
   final violatedFiles = maxFileLines != null
       ? fileMetrics
@@ -663,7 +690,6 @@ void _printTextReport(
   }
 
   if (results.isNotEmpty) {
-    final showCoverage = results.any((r) => r.coverage != null);
     final layout = (
       maxNameLen: results.fold(
         'Declaration'.length,
@@ -806,8 +832,9 @@ void _printDeltaTextReport(
   int? failThreshold,
   int? maxFileLines,
   int? maxFunctionLines,
-  bool failOnIncrease,
-) {
+  bool failOnIncrease, {
+  bool showCoverage = false,
+}) {
   final deltas = summary.deltas.where(
     (d) =>
         d.delta != 0 ||
@@ -833,6 +860,7 @@ void _printDeltaTextReport(
       maxFunctionLines,
       failOnIncrease,
       sink,
+      showCoverage: showCoverage,
     );
   }
   if (violatedFiles.isNotEmpty) {
@@ -859,14 +887,14 @@ void _printDeltaTableSection(
   int? failThreshold,
   int? maxFunctionLines,
   bool failOnIncrease,
-  StringSink sink,
-) {
+  StringSink sink, {
+  bool showCoverage = false,
+}) {
   final deltaList = deltas.toList();
   final maxName = deltaList.fold(
     'Declaration'.length,
     (w, d) => max(w, d.name.length),
   );
-  final showCoverage = deltaList.any((d) => d.coverage != null);
   final coverageWidth = showCoverage
       ? deltaList.fold(
           'Coverage'.length,

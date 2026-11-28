@@ -249,6 +249,35 @@ void _verifyScoreAndDeltaJsonSnapshot() {
     'is_test_entrypoint',
   ]);
 
+  const cov = DeclarationCoverage(
+    loaded: true,
+    coveredLines: 3,
+    executableLines: 5,
+    uncoveredLines: [12, 18],
+  );
+  check(cov.toJson().keys.toList()).deepEquals([
+    'loaded',
+    'covered_lines',
+    'executable_lines',
+    'percent',
+    'uncovered_lines',
+  ]);
+  final fcWithCovJson = fc.withCoverage(cov).toJson();
+  check(fcWithCovJson.keys.toList()).deepEquals([
+    'file',
+    'name',
+    'start_line',
+    'end_line',
+    'lines',
+    'score',
+    'composition',
+    'is_test_entrypoint',
+    'coverage',
+  ]);
+  check(
+    fcWithCovJson['coverage'] as Map<String, dynamic>,
+  ).deepEquals(cov.toJson());
+
   const deltaSummary = DeltaSummary(
     baseRef: 'origin/main',
     targetRef: 'HEAD',
@@ -264,6 +293,7 @@ void _verifyScoreAndDeltaJsonSnapshot() {
         oldLines: 25,
         newLines: 20,
         status: DeltaStatus.improved,
+        coverage: cov,
       ),
     ],
   );
@@ -276,4 +306,22 @@ void _verifyScoreAndDeltaJsonSnapshot() {
     'summary',
     'deltas',
   ]);
+  final deltaItem =
+      (deltaJson['deltas'] as List).single as Map<String, dynamic>;
+  check(deltaItem.keys.toList()).deepEquals([
+    'file',
+    'name',
+    'start_line',
+    'end_line',
+    'old_score',
+    'new_score',
+    'old_lines',
+    'new_lines',
+    'line_delta',
+    'delta',
+    'status',
+    'violation',
+    'coverage',
+  ]);
+  check(deltaItem['coverage'] as Map<String, dynamic>).deepEquals(cov.toJson());
 }

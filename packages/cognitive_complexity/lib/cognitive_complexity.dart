@@ -11,12 +11,11 @@ export 'src/complexity/complexity_analyzer.dart'
     show
         ComplexityAnalyzer,
         ComplexityComposition,
-        DeclarationCoverage,
         FileLineMetric,
         FunctionComplexity,
-        LcovCoverage,
         PathFilter,
         SuppressedDeclaration;
+export 'src/complexity/declaration_coverage.dart' show DeclarationCoverage;
 export 'src/complexity/delta_analyzer.dart'
     show
         ComplexityDelta,
@@ -24,6 +23,7 @@ export 'src/complexity/delta_analyzer.dart'
         DeltaStatus,
         DeltaSummary,
         FileLineDelta;
+export 'src/complexity/lcov_coverage.dart' show LcovCoverage;
 export 'src/file_split/file_split_analyzer.dart' show FileSplitAnalyzer;
 export 'src/file_split/models.dart'
     show DeclarationUnit, FileSplitReport, SplitCluster, SplitTier;

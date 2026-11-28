@@ -3,6 +3,8 @@ import 'package:pool/pool.dart';
 
 import '../schema_version.dart';
 import 'complexity_analyzer.dart';
+import 'declaration_coverage.dart';
+import 'lcov_coverage.dart';
 
 /// Describes the delta trajectory of a function's cognitive complexity score
 /// or file/declaration line count.

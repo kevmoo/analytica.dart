@@ -67,9 +67,10 @@ inputs:
     default: '0'
   coverage:
     description: >-
-      Optional path to an LCOV coverage file (e.g. coverage/lcov.info from
-      'dart test --coverage-path=coverage/lcov.info' or 'flutter test
-      --coverage') to annotate reported declarations with line coverage.
+      Optional path (or newline-separated list of paths for multi-package
+      workspaces) to LCOV coverage file(s) (e.g. coverage/lcov.info from 'dart
+      test --coverage-path=coverage/lcov.info' or 'flutter test --coverage') to
+      annotate reported declarations with line coverage.
     required: false
     default: ''
 
@@ -159,7 +160,13 @@ runs:
 
         coverage_args=()
         if [ -n "$INPUT_COVERAGE" ]; then
-          coverage_args+=(--coverage="$INPUT_COVERAGE")
+          while IFS= read -r cov_path || [ -n "$cov_path" ]; do
+            cov_path="${cov_path#"${cov_path%%[![:space:]]*}"}"
+            cov_path="${cov_path%"${cov_path##*[![:space:]]}"}"
+            if [ -n "$cov_path" ]; then
+              coverage_args+=(--coverage="$cov_path")
+            fi
+          done <<< "$INPUT_COVERAGE"
         fi
 
         comment_mode="${INPUT_COMMENT_MODE:-auto}"
