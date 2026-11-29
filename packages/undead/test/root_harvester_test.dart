@@ -374,5 +374,161 @@ dependencies:
         ).harvestTopology,
       ).throws<UsageException>();
     });
+
+    test('parses publish_to: none accurately via YAML', () async {
+      Future<bool> harvestUnpublished(String name, String pubspec) async {
+        await d.dir(name, [
+          packageConfig(name),
+          d.file('pubspec.yaml', pubspec),
+          d.dir('lib', [d.file('$name.dart', 'void fn() {}')]),
+        ]).create();
+        return RootHarvester(
+          UndeadOptions(packagePath: d.path(name), workspaceDiscovery: false),
+        ).harvestTopology().isUnpublished;
+      }
+
+      check(
+        await harvestUnpublished(
+          'pub_none_unquoted',
+          'name: pub_none_unquoted\npublish_to: none\n',
+        ),
+      ).isTrue;
+      check(
+        await harvestUnpublished(
+          'pub_none_single_quoted',
+          "name: pub_none_single_quoted\npublish_to: 'none'\n",
+        ),
+      ).isTrue;
+      check(
+        await harvestUnpublished(
+          'pub_none_double_quoted',
+          'name: pub_none_double_quoted\npublish_to: "none"\n',
+        ),
+      ).isTrue;
+      check(
+        await harvestUnpublished(
+          'pub_none_commented',
+          'name: pub_none_commented\n# publish_to: none\n',
+        ),
+      ).isFalse;
+      check(
+        await harvestUnpublished(
+          'pub_custom_url',
+          'name: pub_custom_url\npublish_to: https://corp.pub.dev\n',
+        ),
+      ).isFalse;
+      check(
+        await harvestUnpublished('pub_omitted', 'name: pub_omitted\n'),
+      ).isFalse;
+      check(
+        await harvestUnpublished(
+          'pub_malformed_yaml',
+          'name: pub_malformed_yaml\npublish_to: [unclosed\n',
+        ),
+      ).isFalse;
+    });
+
+    test('computes hasAppEntrypoint for bin/, Flutter lib/main*, and explicit '
+        'entrypoints but excludes auxiliary dirs', () async {
+      await d.dir('app_entry_bin', [
+        packageConfig('app_entry_bin'),
+        d.file('pubspec.yaml', 'name: app_entry_bin\n'),
+        d.dir('bin', [d.file('run.dart', 'void main() {}')]),
+      ]).create();
+      check(
+        RootHarvester(
+          UndeadOptions(
+            packagePath: d.path('app_entry_bin'),
+            workspaceDiscovery: false,
+          ),
+        ).harvestTopology().hasAppEntrypoint,
+      ).isTrue;
+
+      await d.dir('app_entry_flutter', [
+        packageConfig('app_entry_flutter'),
+        d.file('pubspec.yaml', 'name: app_entry_flutter\n'),
+        d.dir('lib', [d.file('main_dev.dart', 'void main() {}')]),
+      ]).create();
+      check(
+        RootHarvester(
+          UndeadOptions(
+            packagePath: d.path('app_entry_flutter'),
+            workspaceDiscovery: false,
+          ),
+        ).harvestTopology().hasAppEntrypoint,
+      ).isTrue;
+
+      await d.dir('app_entry_explicit', [
+        packageConfig('app_entry_explicit'),
+        d.file('pubspec.yaml', 'name: app_entry_explicit\n'),
+        d.dir('lib', [d.file('runner.dart', 'void main() {}')]),
+      ]).create();
+      check(
+        RootHarvester(
+          UndeadOptions(
+            packagePath: d.path('app_entry_explicit'),
+            entrypoints: ['lib/runner.dart'],
+            workspaceDiscovery: false,
+          ),
+        ).harvestTopology().hasAppEntrypoint,
+      ).isTrue;
+
+      await d.dir('aux_only_pkg', [
+        packageConfig('aux_only_pkg'),
+        d.file('pubspec.yaml', 'name: aux_only_pkg\n'),
+        d.dir('lib', [d.file('aux_only_pkg.dart', 'void api() {}')]),
+        d.dir('tool', [d.file('gen.dart', 'void main() {}')]),
+        d.dir('benchmark', [d.file('bench.dart', 'void main() {}')]),
+        d.dir('web', [d.file('main.dart', 'void main() {}')]),
+      ]).create();
+      check(
+        RootHarvester(
+          UndeadOptions(
+            packagePath: d.path('aux_only_pkg'),
+            workspaceDiscovery: false,
+          ),
+        ).harvestTopology().hasAppEntrypoint,
+      ).isFalse;
+    });
+
+    test('sets hasWorkspaceConsumers for sibling dependents including bin-only '
+        'and unresolved siblings', () async {
+      await d.dir('ws_dependents_check', [
+        d.dir('.git', []),
+        d.dir('packages', [
+          d.dir('core_lib', [
+            packageConfig('core_lib'),
+            d.file('pubspec.yaml', 'name: core_lib\npublish_to: none\n'),
+            d.dir('lib', [d.file('core_lib.dart', 'void api() {}')]),
+            d.dir('bin', [d.file('helper.dart', 'void main() {}')]),
+          ]),
+          d.dir('unresolved_cli', [
+            d.file('pubspec.yaml', '''
+name: unresolved_cli
+dependencies:
+  core_lib:
+    path: ../core_lib
+'''),
+            d.dir('bin', [d.file('cli.dart', 'void main() {}')]),
+          ]),
+        ]),
+      ]).create();
+
+      final withDiscovery = RootHarvester(
+        UndeadOptions(
+          packagePath: d.path('ws_dependents_check/packages/core_lib'),
+        ),
+      ).harvestTopology();
+      check(withDiscovery.hasWorkspaceConsumers).isTrue;
+      check(withDiscovery.extraProductionFiles).isEmpty;
+
+      final withoutDiscovery = RootHarvester(
+        UndeadOptions(
+          packagePath: d.path('ws_dependents_check/packages/core_lib'),
+          workspaceDiscovery: false,
+        ),
+      ).harvestTopology();
+      check(withoutDiscovery.hasWorkspaceConsumers).isFalse;
+    });
   });
 }

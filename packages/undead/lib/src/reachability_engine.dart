@@ -171,6 +171,18 @@ class UndeadEngine {
 
     findings.sort(compareFindings);
 
+    final suggestedMode =
+        options.mode == AnalysisMode.library &&
+            options.workspaceDiscovery &&
+            topology.isUnpublished &&
+            topology.hasAppEntrypoint &&
+            topology.publicLibFiles.isNotEmpty &&
+            !topology.hasWorkspaceConsumers &&
+            topology.extraProductionFiles.isEmpty &&
+            options.extraRoots.isEmpty
+        ? AnalysisMode.closedApp
+        : null;
+
     return UndeadReport(
       version: '0.1.1-wip',
       package: topology.packageName,
@@ -180,6 +192,7 @@ class UndeadEngine {
       coInvokedHazardsFound: classification.coInvokedHazards,
       privateCandidatesFound: privateCandidates,
       undead: findings,
+      suggestedMode: suggestedMode,
     );
   }
 

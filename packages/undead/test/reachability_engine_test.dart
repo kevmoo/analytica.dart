@@ -2352,5 +2352,272 @@ void deadCustomHelper() {}
         check(privateNames).not(.it()..contains('main'));
       },
     );
+
+    group('suggestedMode for unpublished apps (#208)', () {
+      test('suggests closed-app for publish_to: none CLI app in library mode '
+          'and classifies test-only public API under closed-app', () async {
+        await d.dir('unpublished_cli_repo', [
+          d.dir('.git', []),
+          d.dir('caster_cli', [
+            packageConfig('caster_cli'),
+            d.file('pubspec.yaml', '''
+name: caster_cli
+publish_to: none
+environment:
+  sdk: '^3.5.0'
+'''),
+            d.dir('bin', [
+              d.file('caster_cli.dart', '''
+import 'package:caster_cli/caster_cli.dart';
+
+void main() {
+  livePublicEntry();
+}
+'''),
+            ]),
+            d.dir('lib', [
+              d.file('caster_cli.dart', '''
+void livePublicEntry() {}
+void testOnlyPublicApi() {}
+void coInvokedPublicApi() {}
+'''),
+            ]),
+            d.dir('test', [
+              d.file('caster_cli_test.dart', '''
+import 'package:caster_cli/caster_cli.dart';
+
+void test(String desc, void Function() body) => body();
+
+void main() {
+  test('only calls dead public API', () {
+    testOnlyPublicApi();
+  });
+
+  test('calls both live and dead public API', () {
+    livePublicEntry();
+    coInvokedPublicApi();
+  });
+}
+'''),
+            ]),
+          ]),
+        ]).create();
+
+        final pkgPath = d.path('unpublished_cli_repo/caster_cli');
+
+        // Library mode: 0 findings, suggests closed-app.
+        final libraryReport = await analyzePackage(pkgPath);
+        check(libraryReport.undead).isEmpty;
+        check(libraryReport.suggestedMode).equals(AnalysisMode.closedApp);
+
+        // Closed-app mode: no suggestion, flags testedUndead + coInvokedHazard.
+        final closedReport = await analyzePackage(
+          pkgPath,
+          options: UndeadOptions(
+            packagePath: pkgPath,
+            mode: AnalysisMode.closedApp,
+          ),
+        );
+        check(closedReport.suggestedMode).isNull;
+        check(closedReport.testedUndeadFound).equals(1);
+        check(closedReport.coInvokedHazardsFound).equals(1);
+        final byName = {for (final f in closedReport.undead) f.name: f};
+        check(
+          byName['testOnlyPublicApi']?.classification,
+        ).equals(UndeadClassification.testedUndead);
+        check(
+          byName['coInvokedPublicApi']?.classification,
+        ).equals(UndeadClassification.coInvokedHazard);
+      });
+
+      test('suggests closed-app for unpublished Flutter app (lib/main.dart) '
+          'and explicit --entrypoint without bin/', () async {
+        await d.dir('unpublished_flutter_repo', [
+          d.dir('.git', []),
+          d.dir('flutter_app', [
+            packageConfig('flutter_app'),
+            d.file('pubspec.yaml', '''
+name: flutter_app
+publish_to: 'none'
+environment:
+  sdk: '^3.5.0'
+'''),
+            d.dir('lib', [
+              d.file('main.dart', 'void main() {}'),
+              d.file('unused_api.dart', 'void unusedApi() {}'),
+            ]),
+          ]),
+          d.dir('explicit_app', [
+            packageConfig('explicit_app'),
+            d.file('pubspec.yaml', '''
+name: explicit_app
+publish_to: none
+environment:
+  sdk: '^3.5.0'
+'''),
+            d.dir('lib', [d.file('runner.dart', 'void main() {}')]),
+          ]),
+        ]).create();
+
+        final flutterReport = await analyzePackage(
+          d.path('unpublished_flutter_repo/flutter_app'),
+        );
+        check(flutterReport.suggestedMode).equals(AnalysisMode.closedApp);
+
+        final explicitReport = await analyzePackage(
+          d.path('unpublished_flutter_repo/explicit_app'),
+          options: UndeadOptions(
+            packagePath: '',
+            entrypoints: ['lib/runner.dart'],
+          ),
+        );
+        check(explicitReport.suggestedMode).equals(AnalysisMode.closedApp);
+      });
+
+      test('does NOT suggest closed-app for unpublished library without app '
+          'entrypoint or for published CLI package', () async {
+        await d.dir('no_suggest_repo', [
+          d.dir('.git', []),
+          d.dir('internal_lib', [
+            packageConfig('internal_lib'),
+            d.file('pubspec.yaml', '''
+name: internal_lib
+publish_to: none
+environment:
+  sdk: '^3.5.0'
+'''),
+            d.dir('lib', [d.file('internal_lib.dart', 'void api() {}')]),
+            d.dir('tool', [d.file('gen.dart', 'void main() {}')]),
+          ]),
+          d.dir('published_cli', [
+            packageConfig('published_cli'),
+            d.file('pubspec.yaml', '''
+name: published_cli
+environment:
+  sdk: '^3.5.0'
+'''),
+            d.dir('lib', [d.file('published_cli.dart', 'void api() {}')]),
+            d.dir('bin', [d.file('published_cli.dart', 'void main() {}')]),
+          ]),
+        ]).create();
+
+        final internalLibReport = await analyzePackage(
+          d.path('no_suggest_repo/internal_lib'),
+        );
+        check(internalLibReport.suggestedMode).isNull;
+
+        final publishedCliReport = await analyzePackage(
+          d.path('no_suggest_repo/published_cli'),
+        );
+        check(publishedCliReport.suggestedMode).isNull;
+      });
+
+      test('suppresses closed-app suggestion when sibling depends on package '
+          '(including bin-only or unresolved sibling), when workspace '
+          'discovery is disabled, or when extraRoots are passed', () async {
+        await d.dir('ws_suppress_repo', [
+          d.dir('.git', []),
+          d.dir('packages', [
+            d.dir('shared_cli_lib', [
+              packageConfig('shared_cli_lib'),
+              d.file('pubspec.yaml', '''
+name: shared_cli_lib
+publish_to: none
+environment:
+  sdk: '^3.5.0'
+'''),
+              d.dir('lib', [d.file('shared_cli_lib.dart', 'void api() {}')]),
+              d.dir('bin', [d.file('tool.dart', 'void main() {}')]),
+            ]),
+            d.dir('bin_only_sibling', [
+              d.file('pubspec.yaml', '''
+name: bin_only_sibling
+dependencies:
+  shared_cli_lib:
+    path: ../shared_cli_lib
+'''),
+              d.dir('bin', [d.file('run.dart', 'void main() {}')]),
+            ]),
+          ]),
+        ]).create();
+
+        final withSibling = await analyzePackage(
+          d.path('ws_suppress_repo/packages/shared_cli_lib'),
+        );
+        check(withSibling.suggestedMode).isNull;
+
+        await d.dir('standalone_suppress_repo', [
+          d.dir('.git', []),
+          d.dir('solo_app', [
+            packageConfig('solo_app'),
+            d.file('pubspec.yaml', '''
+name: solo_app
+publish_to: none
+environment:
+  sdk: '^3.5.0'
+'''),
+            d.dir('lib', [d.file('solo_app.dart', 'void api() {}')]),
+            d.dir('bin', [d.file('solo.dart', 'void main() {}')]),
+          ]),
+          d.dir('extra_consumer', [
+            d.file('consumer.dart', 'void consume() {}'),
+          ]),
+        ]).create();
+
+        final soloPath = d.path('standalone_suppress_repo/solo_app');
+
+        final noWsDiscovery = await analyzePackage(
+          soloPath,
+          options: UndeadOptions(
+            packagePath: soloPath,
+            workspaceDiscovery: false,
+          ),
+        );
+        check(noWsDiscovery.suggestedMode).isNull;
+
+        final withExtraRoots = await analyzePackage(
+          soloPath,
+          options: UndeadOptions(
+            packagePath: soloPath,
+            extraRoots: [d.path('standalone_suppress_repo/extra_consumer')],
+          ),
+        );
+        check(withExtraRoots.suggestedMode).isNull;
+      });
+
+      test('suppresses closed-app suggestion when package has no public lib/ '
+          'files (bin-only or bin + lib/src)', () async {
+        await d.dir('no_public_lib_repo', [
+          d.dir('.git', []),
+          d.dir('bin_only_app', [
+            packageConfig('bin_only_app'),
+            d.file('pubspec.yaml', '''
+name: bin_only_app
+publish_to: none
+environment:
+  sdk: '^3.5.0'
+'''),
+            d.dir('lib', [
+              d.dir('src', [d.file('helper.dart', 'void usedHelper() {}')]),
+            ]),
+            d.dir('bin', [
+              d.file('app.dart', '''
+import 'package:bin_only_app/src/helper.dart';
+
+void main() {
+  usedHelper();
+}
+'''),
+            ]),
+          ]),
+        ]).create();
+
+        final report = await analyzePackage(
+          d.path('no_public_lib_repo/bin_only_app'),
+        );
+        check(report.suggestedMode).isNull;
+        check(report.undead).isEmpty;
+      });
+    });
   });
 }

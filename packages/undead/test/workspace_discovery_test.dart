@@ -197,6 +197,7 @@ dependencies:
         );
 
         check(roots.isNotEmpty).isTrue;
+        check(roots.hasDependents).isTrue;
 
         // Dual Root Ingestion:
         // lib/ files in consumer_prod and consumer_dev -> productionRoots
@@ -266,6 +267,44 @@ dependencies:
           );
 
           check(roots.isEmpty).isTrue;
+          check(roots.hasDependents).isTrue;
+        },
+      );
+
+      test(
+        'sets hasDependents true for bin-only sibling without lib/ or test/',
+        () async {
+          await d.dir('bin_only_consumer_repo', [
+            d.dir('.git', []),
+            d.dir('packages', [
+              d.dir('target_pkg', [
+                packageConfig('target_pkg'),
+                d.file('pubspec.yaml', 'name: target_pkg\n'),
+                d.dir('lib', [d.file('target.dart', 'void fn() {}')]),
+              ]),
+              d.dir('cli_consumer', [
+                packageConfig(
+                  'cli_consumer',
+                  targetPkgPath: '../../target_pkg',
+                ),
+                d.file('pubspec.yaml', '''
+name: cli_consumer
+dependencies:
+  target_pkg:
+    path: ../target_pkg
+'''),
+                d.dir('bin', [d.file('cli.dart', 'void main() {}')]),
+              ]),
+            ]),
+          ]).create();
+
+          const discovery = WorkspaceConsumerDiscovery();
+          final roots = discovery.discoverConsumers(
+            packagePath: d.path('bin_only_consumer_repo/packages/target_pkg'),
+          );
+
+          check(roots.isEmpty).isTrue;
+          check(roots.hasDependents).isTrue;
         },
       );
 
@@ -328,6 +367,7 @@ dependencies:
         );
 
         check(roots.isEmpty).isTrue;
+        check(roots.hasDependents).isFalse;
       });
 
       test('collects files inside lib/src/build/ and other subdirectories '

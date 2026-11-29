@@ -119,6 +119,8 @@ void main() {
       check(output).contains('## Private Candidates (Suggest Library-Private)');
       check(output).contains('`internalHelper`');
       check(output).contains('Make library-private (prefix with `_`)');
+      check(output).not(.it()..contains('> [!NOTE]'));
+      check(output).not(.it()..contains('--mode=closed-app'));
     });
 
     test('MarkdownFormatter produces clean notice when 0 undead found', () {
@@ -141,6 +143,8 @@ void main() {
       ).contains('🎉 **No undead declarations detected across package.**');
       check(output).not(.it()..contains('## Pure Undead'));
       check(output).not(.it()..contains('--entrypoint'));
+      check(output).not(.it()..contains('> [!NOTE]'));
+      check(output).not(.it()..contains('--mode=closed-app'));
     });
 
     test(
@@ -194,6 +198,74 @@ void main() {
         check(mdOutput).contains(
           '`--entrypoint lib/benchmark_main.dart --entrypoint lib/staging.dart`',
         );
+      },
+    );
+
+    test('formatters emit suggestedMode note even when undead list '
+        'is empty', () {
+      const report = UndeadReport(
+        version: '0.1.3-wip',
+        package: 'caster_cli',
+        totalDeclarations: 6,
+        pureUndeadFound: 0,
+        testedUndeadFound: 0,
+        coInvokedHazardsFound: 0,
+        undead: [],
+        suggestedMode: AnalysisMode.closedApp,
+      );
+
+      final jsonOutput = const JsonFormatter().format(report);
+      final decoded = jsonDecode(jsonOutput) as Map<String, dynamic>;
+      check(decoded['suggestedMode']).equals('closed-app');
+
+      final mdOutput = const MarkdownFormatter().format(report);
+      check(mdOutput).contains(
+        '🎉 **No undead declarations detected across package.**\n\n'
+        '> [!NOTE]\n>\n>',
+      );
+      check(mdOutput).contains('`publish_to: none`');
+      check(mdOutput).contains('`--mode=closed-app`');
+    });
+
+    test(
+      'formatters compose possibleEntrypoints and suggestedMode cleanly',
+      () {
+        const report = UndeadReport(
+          version: '0.1.3-wip',
+          package: 'hybrid_app',
+          totalDeclarations: 5,
+          pureUndeadFound: 1,
+          testedUndeadFound: 0,
+          coInvokedHazardsFound: 0,
+          suggestedMode: AnalysisMode.closedApp,
+          undead: [
+            UndeadFinding(
+              id: 'main',
+              name: 'main',
+              kind: DeclarationKind.function,
+              file: 'lib/src/alt_entry.dart',
+              line: 1,
+              column: 1,
+              length: 4,
+              classification: UndeadClassification.pureUndead,
+              suggestedAction: SuggestedAction.delete,
+            ),
+          ],
+        );
+
+        final jsonOutput = const JsonFormatter().format(report);
+        final decoded = jsonDecode(jsonOutput) as Map<String, dynamic>;
+        check(
+          decoded['possibleEntrypoints'],
+        ).isA<List<Object?>>().deepEquals(['lib/src/alt_entry.dart']);
+        check(decoded['suggestedMode']).equals('closed-app');
+
+        final mdOutput = const MarkdownFormatter().format(report);
+        check(mdOutput).contains('`--entrypoint lib/src/alt_entry.dart`');
+        check(mdOutput).contains('`--mode=closed-app`');
+        check(
+          RegExp(r'^> \[!NOTE\]$', multiLine: true).allMatches(mdOutput).length,
+        ).equals(2);
       },
     );
   });
