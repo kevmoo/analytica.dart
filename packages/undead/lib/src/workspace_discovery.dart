@@ -14,9 +14,14 @@ class DiscoveredCompanionRoots {
   /// File paths belonging to companion test suites (`test/**`).
   final List<String> testRoots;
 
+  /// Whether any sibling package in the workspace declared a dependency on the
+  /// target package (including `bin/`-only or unresolved siblings).
+  final bool hasDependents;
+
   const DiscoveredCompanionRoots({
     this.productionRoots = const [],
     this.testRoots = const [],
+    this.hasDependents = false,
   });
 
   /// Whether no companion roots were discovered.
@@ -109,6 +114,7 @@ class WorkspaceConsumerDiscovery {
 
     final productionRoots = <String>[];
     final testRoots = <String>[];
+    var hasDependents = false;
 
     _scanDirectory(
       dir: Directory(root),
@@ -117,11 +123,13 @@ class WorkspaceConsumerDiscovery {
       targetPackageName: effectiveTargetName,
       productionRoots: productionRoots,
       testRoots: testRoots,
+      onDependentFound: () => hasDependents = true,
     );
 
     return DiscoveredCompanionRoots(
       productionRoots: productionRoots,
       testRoots: testRoots,
+      hasDependents: hasDependents,
     );
   }
 
@@ -132,6 +140,7 @@ class WorkspaceConsumerDiscovery {
     required String targetPackageName,
     required List<String> productionRoots,
     required List<String> testRoots,
+    required void Function() onDependentFound,
   }) {
     if (depth > maxDepth || !dir.existsSync()) return;
 
@@ -147,6 +156,7 @@ class WorkspaceConsumerDiscovery {
         targetPackageName: targetPackageName,
         productionRoots: productionRoots,
         testRoots: testRoots,
+        onDependentFound: onDependentFound,
       );
     }
 
@@ -169,6 +179,7 @@ class WorkspaceConsumerDiscovery {
           targetPackageName: targetPackageName,
           productionRoots: productionRoots,
           testRoots: testRoots,
+          onDependentFound: onDependentFound,
         );
       }
     } catch (_) {}
@@ -180,6 +191,7 @@ class WorkspaceConsumerDiscovery {
     required String targetPackageName,
     required List<String> productionRoots,
     required List<String> testRoots,
+    required void Function() onDependentFound,
   }) {
     final dynamic doc;
     try {
@@ -208,6 +220,8 @@ class WorkspaceConsumerDiscovery {
     }
 
     if (!referencesTarget) return;
+
+    onDependentFound();
 
     // Ensure sibling package has a valid .dart_tool/package_config.json before ingesting
     if (!hasPackageConfig(packageDir.path) &&

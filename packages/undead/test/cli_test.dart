@@ -620,5 +620,87 @@ environment:
         check(nonDartErr).contains('Entrypoint must be a Dart (.dart) file');
       },
     );
+
+    test('suggests --mode=closed-app for publish_to: none CLI app and flags '
+        'test-only public API when re-run in closed-app mode', () async {
+      await d.dir('cli_unpublished_repo', [
+        d.dir('.git', []),
+        d.dir('cli_unpublished_app', [
+          packageConfig('cli_unpublished_app'),
+          d.file('pubspec.yaml', '''
+name: cli_unpublished_app
+publish_to: none
+environment:
+  sdk: '^3.5.0'
+'''),
+          d.dir('bin', [
+            d.file('app.dart', '''
+import 'package:cli_unpublished_app/cli_unpublished_app.dart';
+
+void main() {
+  liveApi();
+}
+'''),
+          ]),
+          d.dir('lib', [
+            d.file('cli_unpublished_app.dart', '''
+void liveApi() {}
+void testOnlyApi() {}
+'''),
+          ]),
+          d.dir('test', [
+            d.file('app_test.dart', '''
+import 'package:cli_unpublished_app/cli_unpublished_app.dart';
+
+void test(String desc, void Function() body) => body();
+
+void main() {
+  test('exercises testOnlyApi', () {
+    testOnlyApi();
+  });
+}
+'''),
+          ]),
+        ]),
+      ]).create();
+
+      final appPath = d.path('cli_unpublished_repo/cli_unpublished_app');
+
+      // 1. Default library mode JSON includes suggestedMode: closed-app.
+      final procJson = await runUndead(['--format=json', appPath]);
+      final outJson = await procJson.stdoutStream().join('\n');
+      await procJson.shouldExit(0);
+      final decoded = jsonDecode(outJson) as Map<String, dynamic>;
+      check(decoded['undead'] as List).isEmpty;
+      check(decoded['suggestedMode']).equals('closed-app');
+
+      // 2. Default library mode Markdown shows clean notice + [!NOTE].
+      final procMd = await runUndead(['--format=markdown', appPath]);
+      final outMd = await procMd.stdoutStream().join('\n');
+      await procMd.shouldExit(0);
+      check(
+        outMd,
+      ).contains('🎉 **No undead declarations detected across package.**');
+      check(outMd).contains('> [!NOTE]');
+      check(outMd).contains('`--mode=closed-app`');
+
+      // 3. Re-running with --mode=closed-app omits suggestedMode and flags
+      // testOnlyApi as testedUndead.
+      final procClosed = await runUndead([
+        '--mode=closed-app',
+        '--format=json',
+        appPath,
+      ]);
+      final outClosed = await procClosed.stdoutStream().join('\n');
+      await procClosed.shouldExit(0);
+      final decodedClosed = jsonDecode(outClosed) as Map<String, dynamic>;
+      check(decodedClosed.containsKey('suggestedMode')).isFalse;
+      final summary = decodedClosed['summary'] as Map<String, dynamic>;
+      check(summary['testedUndead']).equals(1);
+      final findings = (decodedClosed['undead'] as List<dynamic>)
+          .cast<Map<String, dynamic>>();
+      check(findings.single['name']).equals('testOnlyApi');
+      check(findings.single['classification']).equals('testedUndead');
+    });
   });
 }

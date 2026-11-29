@@ -333,6 +333,39 @@ void main() {
       check(report.coInvokedHazardsFound).equals(2);
       check(report.undead.length).equals(1);
       check(report.undead.first.suggestedAction).equals('delete');
+      check(report.suggestedMode).isNull;
+    });
+
+    test('UndeadReport.suggestedMode omits when null and round-trips '
+        'when set', () {
+      const noSuggestion = UndeadReport(
+        version: '0.1.3-wip',
+        package: 'lib_pkg',
+        totalDeclarations: 3,
+        pureUndeadFound: 0,
+        testedUndeadFound: 0,
+        coInvokedHazardsFound: 0,
+        undead: [],
+      );
+      check(noSuggestion.suggestedMode).isNull;
+      check(noSuggestion.toJson().containsKey('suggestedMode')).isFalse;
+      check(UndeadReport.fromJson(noSuggestion.toJson()).suggestedMode).isNull;
+
+      const withSuggestion = UndeadReport(
+        version: '0.1.3-wip',
+        package: 'app_pkg',
+        totalDeclarations: 3,
+        pureUndeadFound: 0,
+        testedUndeadFound: 0,
+        coInvokedHazardsFound: 0,
+        undead: [],
+        suggestedMode: AnalysisMode.closedApp,
+      );
+      final json = withSuggestion.toJson();
+      check(json['suggestedMode']).equals('closed-app');
+      check(
+        UndeadReport.fromJson(json).suggestedMode,
+      ).equals(AnalysisMode.closedApp);
     });
   });
 }

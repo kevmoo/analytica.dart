@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:analytica/analytica.dart';
 import 'package:path/path.dart' as p;
+import 'package:yaml/yaml.dart';
 
 import 'models.dart';
 import 'workspace_discovery.dart';
@@ -50,6 +51,8 @@ class PackageTopology {
   final Set<String> explicitEntrypoints;
   final List<String> extraProductionFiles;
   final List<String> extraTestFiles;
+  final bool isUnpublished;
+  final bool hasWorkspaceConsumers;
 
   const PackageTopology({
     required this.packagePath,
@@ -64,6 +67,8 @@ class PackageTopology {
     this.explicitEntrypoints = const {},
     this.extraProductionFiles = const [],
     this.extraTestFiles = const [],
+    this.isUnpublished = false,
+    this.hasWorkspaceConsumers = false,
   });
 
   /// Deprecated alias for [frameworkRoots].
@@ -109,6 +114,15 @@ class PackageTopology {
     return explicitEntrypoints.any((entry) => _normalizePosix(entry) == target);
   }
 
+  /// Whether the package declares an application entrypoint (`bin/`, Flutter
+  /// `lib/main.dart` / `lib/main_*.dart`, or an explicit `--entrypoint`).
+  ///
+  /// Excludes auxiliary scripts in `tool/`, `benchmark/`, and `web/`.
+  bool get hasAppEntrypoint =>
+      executableFiles.isNotEmpty ||
+      explicitEntrypoints.isNotEmpty ||
+      publicLibFiles.any(PackageTopology.isFlutterEntrypoint);
+
   /// Whether [relativeFilePath] is a Flutter main entrypoint (`lib/main.dart` or `lib/main_*.dart`).
   static bool isFlutterEntrypoint(String relativeFilePath) {
     final normalized = p.normalize(relativeFilePath).replaceAll(r'\', '/');
@@ -134,13 +148,18 @@ class RootHarvester {
 
     final pubspecContent = pubspecFile.readAsStringSync();
     final packageName = _extractPackageName(pubspecContent);
+    final isUnpublished = _isUnpublishedPubspec(pubspecContent);
 
     final files = _classifyPackageFiles(rootDir);
     final explicitEntrypoints = _harvestExplicitEntrypoints(files);
     final extraProduction = <String>[];
     final extraTest = <String>[];
 
-    _discoverWorkspaceConsumers(packageName, extraProduction, extraTest);
+    final hasWorkspaceConsumers = _discoverWorkspaceConsumers(
+      packageName,
+      extraProduction,
+      extraTest,
+    );
     _harvestExtraRoots(extraProduction, extraTest);
 
     final initialTopology = PackageTopology(
@@ -155,6 +174,8 @@ class RootHarvester {
       explicitEntrypoints: explicitEntrypoints,
       extraProductionFiles: extraProduction,
       extraTestFiles: extraTest,
+      isUnpublished: isUnpublished,
+      hasWorkspaceConsumers: hasWorkspaceConsumers,
     );
 
     final frameworkRoots = options.frameworkAdapter.harvestRoots(
@@ -176,6 +197,8 @@ class RootHarvester {
       explicitEntrypoints: explicitEntrypoints,
       extraProductionFiles: extraProduction,
       extraTestFiles: extraTest,
+      isUnpublished: isUnpublished,
+      hasWorkspaceConsumers: hasWorkspaceConsumers,
     );
   }
 
@@ -326,12 +349,12 @@ class RootHarvester {
     return resolved;
   }
 
-  void _discoverWorkspaceConsumers(
+  bool _discoverWorkspaceConsumers(
     String packageName,
     List<String> extraProduction,
     List<String> extraTest,
   ) {
-    if (!options.workspaceDiscovery) return;
+    if (!options.workspaceDiscovery) return false;
 
     const discovery = WorkspaceConsumerDiscovery();
     final discovered = discovery.discoverConsumers(
@@ -350,6 +373,7 @@ class RootHarvester {
         extraTest.add(p.normalize(relPath));
       }
     }
+    return discovered.hasDependents;
   }
 
   void _harvestExtraRoots(
@@ -415,6 +439,17 @@ class RootHarvester {
       multiLine: true,
     ).firstMatch(pubspecContent);
     return match?.group(1) ?? 'unknown_package';
+  }
+
+  bool _isUnpublishedPubspec(String pubspecContent) {
+    try {
+      final doc = loadYaml(pubspecContent);
+      if (doc is Map) {
+        final publishTo = doc['publish_to'];
+        return publishTo is String && publishTo.trim() == 'none';
+      }
+    } catch (_) {}
+    return false;
   }
 }
 

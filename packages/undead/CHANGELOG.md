@@ -8,6 +8,13 @@
 - Add `UndeadReport.possibleEntrypoints` (serialized in JSON when non-empty and
   rendered as a Markdown note) to surface unrooted `main()` functions so users
   and agents can pass `--entrypoint` when appropriate (#207).
+- Add `UndeadReport.suggestedMode` (serialized in JSON when non-null and
+  rendered as a Markdown note, including when zero undead findings are reported)
+  to suggest `--mode=closed-app` for unpublished (`publish_to: none`) packages
+  with an application entrypoint and no discovered workspace consumers, backed
+  by `PackageTopology.isUnpublished`, `PackageTopology.hasWorkspaceConsumers`,
+  `PackageTopology.hasAppEntrypoint`, and
+  `DiscoveredCompanionRoots.hasDependents` (Refs #208).
 
 ## 0.1.2
 

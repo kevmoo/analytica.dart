@@ -13,6 +13,7 @@ class MarkdownFormatter {
 
     if (report.undead.isEmpty) {
       buffer.writeln('🎉 **No undead declarations detected across package.**');
+      _writeSuggestedMode(buffer, report.suggestedMode, prependBlankLine: true);
       return buffer.toString();
     }
 
@@ -45,6 +46,7 @@ class MarkdownFormatter {
           .toList(),
     );
     _writePossibleEntrypoints(buffer, report.possibleEntrypoints);
+    _writeSuggestedMode(buffer, report.suggestedMode);
 
     return buffer.toString();
   }
@@ -174,6 +176,27 @@ class MarkdownFormatter {
         '> Unrooted `main()` function(s) found in: $files. '
         'If these are alternate entrypoints (for example, `flutter run -t`), '
         're-run with `$flags`.',
+      )
+      ..writeln();
+  }
+
+  static void _writeSuggestedMode(
+    StringBuffer buffer,
+    AnalysisMode? suggestedMode, {
+    bool prependBlankLine = false,
+  }) {
+    if (suggestedMode == null) return;
+    if (prependBlankLine) {
+      buffer.writeln();
+    }
+    buffer
+      ..writeln('> [!NOTE]')
+      ..writeln('>')
+      ..writeln(
+        '> This package declares `publish_to: none` with an application '
+        'entrypoint and no discovered workspace consumers. If it is a '
+        'standalone app, re-run with `--mode=${suggestedMode.value}` to also '
+        'flag unreferenced public `lib/` declarations.',
       )
       ..writeln();
   }

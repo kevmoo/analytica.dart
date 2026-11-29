@@ -313,6 +313,11 @@ class UndeadReport {
   final int privateCandidatesFound;
   final List<UndeadFinding> undead;
 
+  /// Optional recommended analysis mode when package signals suggest a
+  /// stricter mode (for example, [AnalysisMode.closedApp] for an unpublished
+  /// package with an application entrypoint and no workspace consumers).
+  final AnalysisMode? suggestedMode;
+
   const UndeadReport({
     required this.version,
     required this.package,
@@ -322,11 +327,13 @@ class UndeadReport {
     required this.coInvokedHazardsFound,
     this.privateCandidatesFound = 0,
     required this.undead,
+    this.suggestedMode,
   });
 
   factory UndeadReport.fromJson(Map<String, dynamic> json) {
     final summary = json['summary'] as Map<String, dynamic>;
     final findingsList = (json['undead'] as List<dynamic>?) ?? const [];
+    final suggestedModeRaw = json['suggestedMode'] as String?;
     return UndeadReport(
       version: json['version'] as String,
       package: json['package'] as String,
@@ -347,6 +354,9 @@ class UndeadReport {
       undead: findingsList
           .map((e) => UndeadFinding.fromJson(e as Map<String, dynamic>))
           .toList(),
+      suggestedMode: suggestedModeRaw != null
+          ? AnalysisMode.fromString(suggestedModeRaw)
+          : null,
     );
   }
 
@@ -381,6 +391,7 @@ class UndeadReport {
         'privateCandidates': privateCandidatesFound,
       },
       if (possible.isNotEmpty) 'possibleEntrypoints': possible,
+      if (suggestedMode != null) 'suggestedMode': suggestedMode!.value,
       'undead': undead.map((z) => z.toJson()).toList(),
     };
   }
