@@ -1,7 +1,7 @@
 import 'package:analytica/testing.dart';
 import 'package:checks/checks.dart';
 import 'package:test/test.dart';
-import 'package:undead/src/cli.dart';
+import 'package:undead/src/version.dart';
 import 'package:yaml/yaml.dart';
 
 void main() {

@@ -15,6 +15,8 @@
   by `PackageTopology.isUnpublished`, `PackageTopology.hasWorkspaceConsumers`,
   `PackageTopology.hasAppEntrypoint`, and
   `DiscoveredCompanionRoots.hasDependents` (Refs #208).
+- Fix `UndeadReport.version` in JSON reports to match the package version
+  (`undeadVersion`) instead of the stale `'0.1.1-wip'` string.
 
 ## 0.1.2
 

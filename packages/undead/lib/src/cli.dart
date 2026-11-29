@@ -8,8 +8,7 @@ import 'formatters/json_formatter.dart';
 import 'formatters/markdown_formatter.dart';
 import 'models.dart';
 import 'reachability_engine.dart';
-
-const String undeadVersion = '0.1.3-wip';
+import 'version.dart';
 
 /// Configures and parses CLI arguments for `pkg:undead`.
 ArgParser buildArgParser() => ArgParser()

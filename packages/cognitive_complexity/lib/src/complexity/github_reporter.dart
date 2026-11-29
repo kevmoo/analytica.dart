@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:analytica/analytica.dart';
+
 import 'complexity_analyzer.dart';
 import 'delta_analyzer.dart';
 
@@ -293,20 +295,25 @@ class GitHubReporter {
     ];
     summaryBuf.writeln('| ${cells.join(' | ')} |');
     if (emitAnnotations && isScoreVio) {
-      _stdoutSink.writeln(
-        '::error file=${res.filePath},line=${res.startLine},'
-        'title=High Cognitive Complexity '
-        '(${res.score} > $failThreshold)::${res.name} has score '
-        '${res.score} which exceeds failure threshold of $failThreshold.',
+      emitGitHubError(
+        '${res.name} has score ${res.score} which exceeds failure threshold of '
+        '$failThreshold.',
+        file: res.filePath,
+        line: res.startLine,
+        title: 'High Cognitive Complexity (${res.score} > $failThreshold)',
+        sink: _stdoutSink,
       );
     }
     if (emitAnnotations && isLineVio) {
-      _stdoutSink.writeln(
-        '::error file=${res.filePath},line=${res.startLine},'
-        'title=Declaration Line Limit Exceeded '
-        '(${res.lineCount} > $maxFunctionLines)::${res.name} spans '
-        '${res.lineCount} lines which exceeds max-function-lines of '
-        '$maxFunctionLines.',
+      emitGitHubError(
+        '${res.name} spans ${res.lineCount} lines which exceeds '
+        'max-function-lines of $maxFunctionLines.',
+        file: res.filePath,
+        line: res.startLine,
+        title:
+            'Declaration Line Limit Exceeded '
+            '(${res.lineCount} > $maxFunctionLines)',
+        sink: _stdoutSink,
       );
     }
   }
@@ -328,11 +335,13 @@ class GitHubReporter {
         '| 🔴 | `${f.filePath}` | **${f.lineCount}** | $maxFileLines |',
       );
       if (emitAnnotations) {
-        _stdoutSink.writeln(
-          '::error file=${f.filePath},line=1,'
-          'title=File Line Limit Exceeded '
-          '(${f.lineCount} > $maxFileLines)::${f.filePath} has ${f.lineCount} '
-          'lines which exceeds max-file-lines of $maxFileLines.',
+        emitGitHubError(
+          '${f.filePath} has ${f.lineCount} lines which exceeds '
+          'max-file-lines of $maxFileLines.',
+          file: f.filePath,
+          line: 1,
+          title: 'File Line Limit Exceeded (${f.lineCount} > $maxFileLines)',
+          sink: _stdoutSink,
         );
       }
     }
@@ -377,10 +386,12 @@ class GitHubReporter {
       _emitDiagnostic(d, failThreshold, maxFunctionLines, failOnIncrease);
     }
     for (final f in violatedFiles) {
-      _stdoutSink.writeln(
-        '::error file=${f.filePath},line=1,'
-        'title=File Line Limit Violation::'
+      emitGitHubError(
         '${f.filePath} grew to ${f.newLines} lines (limit: $maxFileLines).',
+        file: f.filePath,
+        line: 1,
+        title: 'File Line Limit Violation',
+        sink: _stdoutSink,
       );
     }
 
@@ -578,19 +589,23 @@ class GitHubReporter {
       final reason = d.status == DeltaStatus.added
           ? 'newly introduced with high complexity'
           : 'increased in complexity (+${d.delta} points)';
-      _stdoutSink.writeln(
-        '::error file=${d.filePath},line=${d.startLine},'
-        'title=Cognitive Complexity Violation::'
+      emitGitHubError(
         '${d.name} was $reason to score ${d.newScore}.',
+        file: d.filePath,
+        line: d.startLine,
+        title: 'Cognitive Complexity Violation',
+        sink: _stdoutSink,
       );
     }
 
     if (d.isFunctionLineViolation(maxFunctionLines: maxFunctionLines) &&
         d.newLines != null) {
-      _stdoutSink.writeln(
-        '::error file=${d.filePath},line=${d.startLine},'
-        'title=Declaration Line Limit Violation::'
+      emitGitHubError(
         '${d.name} spans ${d.newLines} lines (limit: $maxFunctionLines).',
+        file: d.filePath,
+        line: d.startLine,
+        title: 'Declaration Line Limit Violation',
+        sink: _stdoutSink,
       );
     }
   }

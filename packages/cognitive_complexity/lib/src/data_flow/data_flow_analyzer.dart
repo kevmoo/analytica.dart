@@ -27,17 +27,10 @@ class DataFlowAnalyzer {
     required int endLine,
     String methodName = '_extracted',
   }) async {
-    final absPath = p.normalize(p.absolute(filePath));
-    final file = File(absPath);
-    if (!file.existsSync()) {
-      throw FileSystemException('Target file does not exist', filePath);
-    }
-
-    final helper = AnalysisContextHelper(
-      includedPaths: [absPath],
+    final unitResult = await AnalysisContextHelper.resolveFile(
+      filePath,
       sdkPath: sdkPath,
     );
-    final unitResult = await helper.getRequiredResolvedUnit(absPath);
 
     final lineInfo = unitResult.lineInfo;
     if (startLine < 1 || endLine < startLine) {

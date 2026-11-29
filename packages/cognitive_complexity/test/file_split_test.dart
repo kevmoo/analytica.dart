@@ -368,11 +368,20 @@ $pad
         'promotion hint when >= half of the members are @override', () async {
       final file = File(p.join(tempDir.path, 'interface_bound.dart'));
       final pad = List.generate(8, (i) => '    final v$i = $i;').join('\n');
+      const annotations = [
+        '@core.override',
+        '@override',
+        '@override',
+        '@override',
+      ];
       final overrides = List.generate(
-        4,
-        (i) => '  @override\n  void op$i() {\n$pad\n  }\n',
+        annotations.length,
+        (i) => '  ${annotations[i]}\n  void op$i() {\n$pad\n  }\n',
       ).join('\n');
       file.writeAsStringSync('''
+import 'dart:core';
+import 'dart:core' as core;
+
 abstract class Store {
   void op0();
   void op1();
