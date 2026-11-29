@@ -1,4 +1,6 @@
-## 2.1.0-wip
+## 2.1.0
+
+- Require `analytica` `^0.1.5`.
 
 - `cognitive_complexity`: Add repeatable `--coverage <lcov.info>` option (plus
   `LcovCoverage` and `DeclarationCoverage` library APIs and optional `coverage`
