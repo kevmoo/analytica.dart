@@ -8,6 +8,7 @@ import 'comment_parser.dart';
 import 'models.dart';
 import 'reachability_engine_helpers.dart';
 import 'root_harvester.dart';
+import 'version.dart';
 
 /// Core reachability and dead declaration analysis engine for Dart packages.
 class UndeadEngine {
@@ -184,7 +185,7 @@ class UndeadEngine {
         : null;
 
     return UndeadReport(
-      version: '0.1.1-wip',
+      version: undeadVersion,
       package: topology.packageName,
       totalDeclarations: data.totalDeclarationsCount,
       pureUndeadFound: classification.pureUndead,

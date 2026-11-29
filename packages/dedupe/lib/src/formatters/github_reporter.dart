@@ -46,13 +46,15 @@ class DedupeGitHubReporter with ClusterFilterMixin {
       for (final cluster in clusters) {
         for (final instance in cluster.instances) {
           final categoryName = cluster.category.displayName;
-          stdoutSink.writeln(
-            '::warning file=${instance.filePath},line=${instance.startLine},'
-            'endLine=${instance.endLine},'
-            'title=Code Duplication (${cluster.id})::'
+          emitGitHubWarning(
             'Duplicate block found (${instance.lineCount} lines, '
             '${instance.tokenCount} tokens). Shared across '
             '${cluster.instances.length} occurrences in $categoryName.',
+            file: instance.filePath,
+            line: instance.startLine,
+            endLine: instance.endLine,
+            title: 'Code Duplication (${cluster.id})',
+            sink: stdoutSink,
           );
         }
       }

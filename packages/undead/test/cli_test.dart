@@ -7,7 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:test/test.dart';
 import 'package:test_descriptor/test_descriptor.dart' as d;
 import 'package:test_process/test_process.dart';
-import 'package:undead/src/cli.dart';
+import 'package:undead/src/version.dart';
 
 d.DirectoryDescriptor packageConfig(String pkgName) => d.dir('.dart_tool', [
   d.file('package_config.json', '''
@@ -133,6 +133,7 @@ environment:
       await proc.shouldExit(0);
 
       final decoded = jsonDecode(stdout) as Map<String, dynamic>;
+      check(decoded['version']).equals(undeadVersion);
       check(decoded['package']).equals('cli_pkg');
       final summary = decoded['summary'] as Map<String, dynamic>;
       check(summary['pureUndead']).equals(1);

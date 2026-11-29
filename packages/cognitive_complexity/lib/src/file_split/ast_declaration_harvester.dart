@@ -145,7 +145,7 @@ class _DeclarationMetricsVisitor extends RecursiveAstVisitor<void> {
 
   void _recordMember(ClassMember node) {
     memberCount++;
-    if (node.metadata.any((a) => a.name.name == 'override')) {
+    if (hasAnnotation(node, 'override')) {
       overrideCount++;
     }
   }

@@ -370,9 +370,13 @@ $pad
       final pad = List.generate(8, (i) => '    final v$i = $i;').join('\n');
       final overrides = List.generate(
         4,
-        (i) => '  @override\n  void op$i() {\n$pad\n  }\n',
+        (i) =>
+            '  ${i == 0 ? '@core.override' : '@override'}\n'
+            '  void op$i() {\n$pad\n  }\n',
       ).join('\n');
       file.writeAsStringSync('''
+import 'dart:core' as core;
+
 abstract class Store {
   void op0();
   void op1();
