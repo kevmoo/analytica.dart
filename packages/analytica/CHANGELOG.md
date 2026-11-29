@@ -1,4 +1,4 @@
-## 0.1.5-wip
+## 0.1.5
 
 - Add `CommentDirectiveParser.declarationIgnoreReason` and
   `CommentDirectiveParser.declarationIgnoreReasonFor` to extract optional
