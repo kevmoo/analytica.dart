@@ -62,7 +62,7 @@ Execute the official package CLI directly in the terminal to retrieve
 reachability findings deterministically:
 
 ```bash
-dart run undead@^0.1.2 [options] [target_path]
+dart run undead@^0.1.3 [options] [target_path]
 ```
 
 > [!NOTE]
@@ -72,7 +72,7 @@ dart run undead@^0.1.2 [options] [target_path]
 > packages are unresolved, pass `--pub-get` to automatically run `dart pub get`
 > or `flutter pub get`. If encountering `.dart_tool` atomic rename errors in
 > sandboxed environments, pass `--no-precompile` (e.g.
-> `dart run --no-precompile undead@^0.1.2`).
+> `dart run --no-precompile undead@^0.1.3`).
 
 ### Execution Modes
 
@@ -84,21 +84,29 @@ tests:
 
 ```bash
 # Markdown output for human review
-dart run undead@^0.1.2
+dart run undead@^0.1.3
 
 # Machine-readable JSON output for agent automation
-dart run undead@^0.1.2 --format=json
+dart run undead@^0.1.3 --format=json
 ```
 
 #### Mode 2: Closed Application (`--mode=closed-app`)
 
 Traces execution strictly from executable entrypoints (`bin/**`,
-`lib/main.dart`, `lib/main_*.dart`). Treats unreferenced public declarations as
-dead:
+`lib/main.dart`, `lib/main_*.dart`, and any repeatable `--entrypoint <path>`
+files). Treats unreferenced public declarations as dead:
 
 ```bash
-dart run undead@^0.1.2 --mode=closed-app
+dart run undead@^0.1.3 --mode=closed-app
 ```
+
+When scanning an unpublished (`publish_to: none`) application package in default
+`library` mode with no discovered workspace consumers, `undead` emits a
+`suggestedMode: "closed-app"` hint (JSON and Markdown note) even when zero
+findings are reported; re-run with `--mode=closed-app` to catch dead or
+test-only public `lib/` declarations. Similarly, if unrooted `main()` functions
+appear under `possibleEntrypoints`, pass `--entrypoint <path>` for legitimate
+alternate entrypoints (such as `flutter run -t` targets).
 
 #### Mode 3: Example Code Handling (`--example-mode`)
 
@@ -110,7 +118,7 @@ Controls how code in `example/` is treated during reachability analysis:
 - `skip`: Ignores `example/` completely during analysis.
 
 ```bash
-dart run undead@^0.1.2 --example-mode=demonstration
+dart run undead@^0.1.3 --example-mode=demonstration
 ```
 
 ### Common CLI Options Reference
@@ -122,6 +130,7 @@ dart run undead@^0.1.2 --example-mode=demonstration
 | `--json-output=<path>`            | Write JSON report to file while preserving stdout.                | None            |
 | `--example-mode`                  | Policy for `example/` (`demonstration`, `strict`, `skip`).        | `demonstration` |
 | `--extra-roots=<dir1,dir2>`       | Comma-separated list of additional root/test dirs.                | `""`            |
+| `--entrypoint=<path>`             | Repeatable/comma-separated alternate Dart entrypoint file(s).     | None            |
 | `--test-support-patterns`         | Comma-separated wildcards for test fixtures.                      | `Fake*,Mock*`   |
 | `--ignore-name-patterns`          | Comma-separated wildcards for names to ignore.                    | `""`            |
 | `--[no-]workspace-discovery`      | Discover consumer roots from sibling packages in workspace.       | `true`          |
@@ -286,7 +295,7 @@ follow this strict 2-stage workflow:
 
 ### Stage 1: Read-Only Audit & Reporting (Mandatory Stop)
 
-Run `dart run undead@^0.1.2 --format=markdown` (or `--format=json`).
+Run `dart run undead@^0.1.3 --format=markdown` (or `--format=json`).
 
 **Mandatory Persistent Artifact**: You MUST create a structured Markdown
 artifact named `undead_triage_report.md` in
@@ -329,7 +338,7 @@ the desired remediation scope:
 > - **Direct Directives**: Skip Stage 1 pause if given explicit remediation
 >   instructions (e.g., "Prune dead code in `pkgs/foo` using `dart-undead`").
 > - **Non-Interactive Execution**: In unattended or automated evaluation
->   workflows (e.g. `evalin` or subagents), proceed with Option 1 (Prune All
+>   workflows (e.g. CI harnesses or subagents), proceed with Option 1 (Prune All
 >   Verified Dead Subsystems) automatically after verifying baseline tests pass.
 
 ---
@@ -405,6 +414,6 @@ To reproduce or re-run this reachability audit locally:
 Determine the package version dynamically:
 
 - Check `pubspec.lock` in the workspace or run
-  `dart run undead@^0.1.2 --version`.
+  `dart run undead@^0.1.3 --version`.
 - If invoked with a specific version constraint (e.g. `undead@^0.1.1`), use that
   exact version.
