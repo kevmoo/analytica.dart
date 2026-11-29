@@ -379,6 +379,7 @@ $pad
         (i) => '  ${annotations[i]}\n  void op$i() {\n$pad\n  }\n',
       ).join('\n');
       file.writeAsStringSync('''
+import 'dart:core';
 import 'dart:core' as core;
 
 abstract class Store {
