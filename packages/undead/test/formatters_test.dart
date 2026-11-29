@@ -119,6 +119,8 @@ void main() {
       check(output).contains('## Private Candidates (Suggest Library-Private)');
       check(output).contains('`internalHelper`');
       check(output).contains('Make library-private (prefix with `_`)');
+      check(output).not(.it()..contains('> [!NOTE]'));
+      check(output).not(.it()..contains('--mode=closed-app'));
     });
 
     test('MarkdownFormatter produces clean notice when 0 undead found', () {
@@ -141,6 +143,8 @@ void main() {
       ).contains('🎉 **No undead declarations detected across package.**');
       check(output).not(.it()..contains('## Pure Undead'));
       check(output).not(.it()..contains('--entrypoint'));
+      check(output).not(.it()..contains('> [!NOTE]'));
+      check(output).not(.it()..contains('--mode=closed-app'));
     });
 
     test(

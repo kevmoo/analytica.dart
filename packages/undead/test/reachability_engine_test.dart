@@ -2584,6 +2584,40 @@ environment:
         );
         check(withExtraRoots.suggestedMode).isNull;
       });
+
+      test('suppresses closed-app suggestion when package has no public lib/ '
+          'files (bin-only or bin + lib/src)', () async {
+        await d.dir('no_public_lib_repo', [
+          d.dir('.git', []),
+          d.dir('bin_only_app', [
+            packageConfig('bin_only_app'),
+            d.file('pubspec.yaml', '''
+name: bin_only_app
+publish_to: none
+environment:
+  sdk: '^3.5.0'
+'''),
+            d.dir('lib', [
+              d.dir('src', [d.file('helper.dart', 'void usedHelper() {}')]),
+            ]),
+            d.dir('bin', [
+              d.file('app.dart', '''
+import 'package:bin_only_app/src/helper.dart';
+
+void main() {
+  usedHelper();
+}
+'''),
+            ]),
+          ]),
+        ]).create();
+
+        final report = await analyzePackage(
+          d.path('no_public_lib_repo/bin_only_app'),
+        );
+        check(report.suggestedMode).isNull;
+        check(report.undead).isEmpty;
+      });
     });
   });
 }

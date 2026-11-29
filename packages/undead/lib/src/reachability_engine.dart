@@ -176,6 +176,7 @@ class UndeadEngine {
             options.workspaceDiscovery &&
             topology.isUnpublished &&
             topology.hasAppEntrypoint &&
+            topology.publicLibFiles.isNotEmpty &&
             !topology.hasWorkspaceConsumers &&
             topology.extraProductionFiles.isEmpty &&
             options.extraRoots.isEmpty
