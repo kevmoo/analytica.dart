@@ -1,4 +1,4 @@
-## 0.1.3-wip
+## 0.1.3
 
 - Add repeatable `--entrypoint <path>` CLI option and
   `UndeadOptions.entrypoints` (with `PackageTopology.explicitEntrypoints` and
