@@ -46,11 +46,11 @@ Run the CLI directly (requires Dart SDK **3.12.0+**, verify via
 
 - **Scope 1 — Targeted (`--verbose` / `-v` adds `Breakdown`: `branches`,
   `nesting`, `boolean_ops`, `max_depth`, and tags `_test.dart` `main` as
-  `[test entrypoint]`) & Scope 2 — Delta**:
+  `[test entrypoint]`; `-` scores Dart source from `stdin`) & Scope 2 — Delta**:
   ```bash
-  dart run cognitive_complexity@^2.0.1 --threshold 15 lib/src/auth/
-  dart run cognitive_complexity@^2.0.1 --threshold 15 --verbose lib/src/auth/
-  dart run cognitive_complexity@^2.0.1 --git-diff origin/main --fail-threshold 15 --fail-on-increase
+  dart run cognitive_complexity@^2.1.0 --threshold 15 lib/src/auth/
+  dart run cognitive_complexity@^2.1.0 --threshold 15 --verbose lib/src/auth/
+  dart run cognitive_complexity@^2.1.0 --git-diff origin/main --fail-threshold 15 --fail-on-increase
   ```
 - **Scope 3 — Whole-Project & Optional Advisory `shallow` Review**: Zero
   positional paths auto-discovers `lib/` (pass `lib/ bin/` explicitly for CLI
@@ -60,11 +60,11 @@ Run the CLI directly (requires Dart SDK **3.12.0+**, verify via
   steps unless asked; see Section 6 for the post-refactor self-check scoped
   strictly to newly extracted helpers):
   ```bash
-  dart run cognitive_complexity@^2.0.1 --threshold 15
-  dart run cognitive_complexity@^2.0.1 --threshold 40 test/
-  dart run cognitive_complexity@^2.0.1 --threshold 15 lib/ bin/
-  dart run cognitive_complexity:shallow@^2.0.1 lib/
-  dart run cognitive_complexity:shallow@^2.0.1 lib/ bin/
+  dart run cognitive_complexity@^2.1.0 --threshold 15
+  dart run cognitive_complexity@^2.1.0 --threshold 40 test/
+  dart run cognitive_complexity@^2.1.0 --threshold 15 lib/ bin/
+  dart run cognitive_complexity:shallow@^2.1.0 lib/
+  dart run cognitive_complexity:shallow@^2.1.0 lib/ bin/
   ```
 
 ---
@@ -106,9 +106,15 @@ outliers descending), or (3) **Report-Only / Exit**.
 
 ## 4. Pre-Refactoring Assessment, Coverage & Public API Baseline
 
-1. **Test Baseline**: Confirm a unit test exists (`lib/src/foo.dart` ->
-   `test/foo_test.dart`), check `dart-collect-coverage` if available, and run
-   `dart test` (or `flutter test`) for a green baseline.
+1. **Test & Coverage Baseline (`--coverage`)**: Confirm unit tests pass
+   (`dart test` or `flutter test`) and check per-function line coverage on
+   outliers before refactoring (add characterization tests first when a target
+   shows `0% (unloaded)` or large uncovered ranges):
+   ```bash
+   dart test --coverage-path=coverage/lcov.info   # or: flutter test --coverage
+   dart run cognitive_complexity@^2.1.0 --threshold 15 --coverage=coverage/lcov.info
+   ```
+   Pass repeatable `--coverage=<lcov.info>` flags for multi-package workspaces.
 2. **Public API Surface Baseline (`api_summary`)**: When extracting across files
    or touching `lib/` exports, capture a non-empty baseline:
    ```bash
@@ -198,18 +204,22 @@ kernel), run `data_flow` on candidate slices (see
 [`references/refactoring_recipes.md`](references/refactoring_recipes.md)):
 
 ```bash
-dart run cognitive_complexity:data_flow@^2.0.1 lib/src/my_file.dart:45-80
-dart run cognitive_complexity:file_split@^2.0.1 lib/src/large_file.dart --target-lines 300
-dart run cognitive_complexity:shallow@^2.0.1 lib/
+dart run cognitive_complexity:data_flow@^2.1.0 lib/src/my_file.dart:45-80
+dart run cognitive_complexity:file_split@^2.1.0 lib/src/large_file.dart --target-lines 300
+dart run cognitive_complexity:shallow@^2.1.0 lib/
 ```
 
+- **Verbatim-First Extraction & Semantic Traps**: Always lift statements
+  verbatim before idiom cleanup—even at `100%` line coverage, value-domain edges
+  can go untested. Never rewrite `double` `if (x < min) min = x;` comparisons
+  into `dart:math` `min`/`max` (`min`/`max` propagate `double.nan`), never
+  reorder expressions across callbacks that may mutate receiver state, and never
+  replace index/iterator loops with allocating `.skip(1)` loops.
 - **Pattern C (`data_flow` 3-Tier Extraction)**: Honor `extraction_warnings`
-  (including `[ZERO_NESTING_GAIN]`). **Lift extracted statements verbatim
-  first** before applying idiom rewrites so behavior stays anchored across the
-  cut. Tier 1: pure function returning a `<= 3` field Dart 3 named record
-  (`slice_score_at_root >= 3`, `<= 4` inputs). Tier 2: single-output pure helper
-  (`<= 3` inputs, `slice_score_at_root >= 3`). Tier 3: Method Object only when
-  2+ slices share `>= 3` mutated variables (read
+  (including `[ZERO_NESTING_GAIN]`). Tier 1: pure function returning a `<= 3`
+  field Dart 3 named record (`slice_score_at_root >= 3`, `<= 4` inputs). Tier 2:
+  single-output pure helper (`<= 3` inputs, `slice_score_at_root >= 3`). Tier 3:
+  Method Object only when 2+ slices share `>= 3` mutated variables (read
   [`references/method-object.md`](references/method-object.md)).
 - **Patterns D, E, F & G**: Fast-fail `if (raw is! Map)` checks (never silent
   `if (raw case ...)` drops); explicit `_Action` enum/`sealed class` returns for
@@ -249,7 +259,7 @@ int _scoreModules(List<int> modules, int size) { ... }
 
 1. **Complexity & API Surface Verification**:
    ```bash
-   dart run cognitive_complexity@^2.0.1 --fail-threshold 15 <refactored files>
+   dart run cognitive_complexity@^2.1.0 --fail-threshold 15 <refactored files>
    dart run api_summary@^1.1.0 > /tmp/api_after.txt && diff -u /tmp/api_before.txt /tmp/api_after.txt
    ```
    Verify zero public symbol leaks (`git diff api.txt` empty).
@@ -257,7 +267,7 @@ int _scoreModules(List<int> modules, int size) { ... }
    `dedupe`)**: Before final formatting and testing, inspect **only** the
    helpers and extracted case bodies introduced by your current refactor:
    ```bash
-   dart run cognitive_complexity:shallow@^2.0.1 <refactored files>
+   dart run cognitive_complexity:shallow@^2.1.0 <refactored files>
    dart run dedupe@^0.1.1 --git-diff=origin/main --only-changed
    # Or, without a git diff base:
    dart run dedupe@^0.1.1 <refactored files>
