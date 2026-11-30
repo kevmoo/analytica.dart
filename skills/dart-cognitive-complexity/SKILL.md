@@ -209,13 +209,17 @@ dart run cognitive_complexity:file_split@^2.1.0 lib/src/large_file.dart --target
 dart run cognitive_complexity:shallow@^2.1.0 lib/
 ```
 
+- **Verbatim-First Extraction & Semantic Traps**: Always lift statements
+  verbatim before idiom cleanup—even at `100%` line coverage, value-domain edges
+  can go untested. Never rewrite `double` `if (x < min) min = x;` comparisons
+  into `dart:math` `min`/`max` (`min`/`max` propagate `double.nan`), never
+  reorder expressions across callbacks that may mutate receiver state, and never
+  replace index/iterator loops with allocating `.skip(1)` loops.
 - **Pattern C (`data_flow` 3-Tier Extraction)**: Honor `extraction_warnings`
-  (including `[ZERO_NESTING_GAIN]`). **Lift extracted statements verbatim
-  first** before applying idiom rewrites so behavior stays anchored across the
-  cut. Tier 1: pure function returning a `<= 3` field Dart 3 named record
-  (`slice_score_at_root >= 3`, `<= 4` inputs). Tier 2: single-output pure helper
-  (`<= 3` inputs, `slice_score_at_root >= 3`). Tier 3: Method Object only when
-  2+ slices share `>= 3` mutated variables (read
+  (including `[ZERO_NESTING_GAIN]`). Tier 1: pure function returning a `<= 3`
+  field Dart 3 named record (`slice_score_at_root >= 3`, `<= 4` inputs). Tier 2:
+  single-output pure helper (`<= 3` inputs, `slice_score_at_root >= 3`). Tier 3:
+  Method Object only when 2+ slices share `>= 3` mutated variables (read
   [`references/method-object.md`](references/method-object.md)).
 - **Patterns D, E, F & G**: Fast-fail `if (raw is! Map)` checks (never silent
   `if (raw case ...)` drops); explicit `_Action` enum/`sealed class` returns for
