@@ -338,5 +338,5 @@ dart:core:
   bool (referenced)
   double (referenced)
   int (referenced)
-package:analytica/src/analyzer/path_filter.dart (^0.1.4):
+package:analytica/src/analyzer/path_filter.dart (^0.1.5):
   PathFilter (see above)
